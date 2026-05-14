@@ -4,5 +4,3 @@ line-bot-sdk>=3.23.0
 groq>=0.9.0
 python-dotenv>=1.2.0
 gunicorn>=21.0.0
-pytest>=8.0.0
-pytest-mock>=3.12.0

@@ -1,5 +1,6 @@
 import os
 import logging
+import traceback
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -10,7 +11,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-from flask import Flask, request, abort, jsonify, render_template
+from flask import Flask, request, abort, jsonify, render_template  # jsonify/render_template used by quiz routes (Task 9)
 from linebot.v3 import WebhookHandler
 from linebot.v3.exceptions import InvalidSignatureError
 from linebot.v3.messaging import (
@@ -31,6 +32,9 @@ BASE_URL = os.getenv('BASE_URL', '')
 
 
 def build_line_messages(result) -> list:
+    if result is None:
+        logger.warning("build_line_messages received None — returning empty list")
+        return []
     if isinstance(result, str):
         return [TextMessage(text=result)]
     t = result.get("type")
@@ -62,6 +66,7 @@ def build_line_messages(result) -> list:
         for m in result["messages"]:
             msgs.extend(build_line_messages(m))
         return msgs
+    logger.warning(f"build_line_messages: unrecognised result type: {result!r}")
     return [TextMessage(text=str(result))]
 
 
@@ -109,7 +114,12 @@ def callback():
     try:
         handler.handle(body, signature)
     except InvalidSignatureError:
+        logger.error("Invalid signature — check LINE_CHANNEL_SECRET")
         abort(400)
+    except Exception as e:
+        logger.error(f"Webhook error: {e}")
+        logger.error(traceback.format_exc())
+        abort(500)
     return 'OK'
 
 

@@ -5,6 +5,26 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-cred = credentials.Certificate(os.getenv('FIREBASE_CREDENTIALS_PATH'))
-firebase_admin.initialize_app(cred)
-db = firestore.client()
+_db = None
+
+
+def get_db():
+    global _db
+    if _db is None:
+        if not firebase_admin._apps:
+            cred_path = os.getenv('FIREBASE_CREDENTIALS_PATH')
+            if not cred_path:
+                raise RuntimeError("FIREBASE_CREDENTIALS_PATH environment variable not set")
+            cred = credentials.Certificate(cred_path)
+            firebase_admin.initialize_app(cred)
+        _db = firestore.client()
+    return _db
+
+
+class _DBProxy:
+    """Proxy that defers Firebase initialization until first use."""
+    def __getattr__(self, name):
+        return getattr(get_db(), name)
+
+
+db = _DBProxy()
