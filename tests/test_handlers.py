@@ -29,10 +29,10 @@ def test_handle_vocab_input_no_words(mocker):
 
 
 def test_start_query_flow(mocker):
-    mocker.patch("handlers.vocab_query.set_flow_state")
+    mock_set = mocker.patch("handlers.vocab_query.set_flow_state")
     result = start_query_flow("user1")
-    assert isinstance(result, str)
     assert "日期" in result
+    mock_set.assert_called_once_with("user1", {'type': 'query', 'step': 'waiting_date'})
 
 
 def test_handle_date_input_valid(mocker):
@@ -54,6 +54,29 @@ def test_handle_date_input_cross_year(mocker):
                  side_effect=CrossYearError("偵測到跨年區段，請輸入完整年份，例如：2026/11/17-2027/1/5"))
     result = handle_date_input("user1", "11/17-1/5")
     assert "跨年" in result
+
+
+def test_handle_date_input_empty_single_day(mocker):
+    mocker.patch("handlers.vocab_query.parse_date_input",
+                 return_value=(date(2026, 5, 12), date(2026, 5, 12)))
+    mocker.patch("handlers.vocab_query.get_vocab_by_date_range", return_value={})
+    mocker.patch("handlers.vocab_query.clear_flow_state")
+
+    result = handle_date_input("user1", "5/12")
+    assert "5/12" in result
+    assert "沒有記錄" in result
+
+
+def test_handle_date_input_empty_range(mocker):
+    mocker.patch("handlers.vocab_query.parse_date_input",
+                 return_value=(date(2026, 5, 10), date(2026, 5, 14)))
+    mocker.patch("handlers.vocab_query.get_vocab_by_date_range", return_value={})
+    mocker.patch("handlers.vocab_query.clear_flow_state")
+
+    result = handle_date_input("user1", "5/10-5/14")
+    assert "5/10" in result
+    assert "5/14" in result
+    assert "沒有記錄" in result
 
 
 def test_handle_date_input_invalid_date(mocker):

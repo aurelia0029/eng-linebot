@@ -146,15 +146,20 @@ def handle_text_message(event):
         create_user(user_id)
         reply_messages.append(TextMessage(text=get_welcome_text()))
 
-    # Flow state routing
+    # Flow state routing — each branch sets handled=True; unrecognised states fall through
+    handled_by_flow = False
     if flow_state and not is_new_user:
         ftype = flow_state.get('type')
         fstep = flow_state.get('step')
         if ftype == 'query' and fstep == 'waiting_date':
             result = vocab_query_handler.handle_date_input(user_id, text)
             reply_messages.extend(build_line_messages(result))
-    else:
-        # Command routing
+            handled_by_flow = True
+        else:
+            clear_flow_state(user_id)
+
+    # Command routing
+    if not handled_by_flow:
         first_line = text.split('\n')[0].strip()
         if first_line == '新增單字':
             result = vocab_input_handler.handle_vocab_input(user_id, text)

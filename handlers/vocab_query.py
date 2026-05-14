@@ -39,7 +39,7 @@ def handle_date_input(user_id: str, text: str) -> str:
     date_end = end.isoformat()
 
     grouped = get_vocab_by_date_range(user_id, date_start, date_end)
-    clear_flow_state(user_id)
+    clear_flow_state(user_id)  # always end the flow after a successful query; user retypes 查詢單字庫 to retry
 
     if not grouped:
         if start == end:
