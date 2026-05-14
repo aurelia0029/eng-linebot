@@ -106,3 +106,63 @@ def test_format_query_result_groups_multi_meaning():
     result = format_query_result(grouped, "2026-05-12", "2026-05-12")
     assert "run｜跑步 / 經營" in result
     assert "apple｜蘋果" in result
+
+
+from handlers.vocab_review import (
+    start_review_flow, handle_mode_selection,
+    handle_date_input as review_handle_date,
+    handle_session_choice,
+)
+
+
+def test_start_review_flow(mocker):
+    mocker.patch("handlers.vocab_review.set_flow_state")
+    result = start_review_flow("user1")
+    assert result["type"] == "quick_reply"
+    assert any(qr["label"] == "中翻英" for qr in result["quick_replies"])
+
+
+def test_handle_mode_selection(mocker):
+    mocker.patch("handlers.vocab_review.set_flow_state")
+    result = handle_mode_selection("user1", "中翻英")
+    assert isinstance(result, str)
+    assert "日期" in result
+
+
+def test_review_handle_date_no_incomplete_session(mocker):
+    from datetime import date as d
+    mocker.patch("handlers.vocab_review.parse_date_input",
+                 return_value=(d(2026, 5, 10), d(2026, 5, 14)))
+    mocker.patch("handlers.vocab_review.get_incomplete_session", return_value=None)
+    mocker.patch("handlers.vocab_review.get_vocab_by_date_range", return_value={
+        "2026-05-10": [{"entry_id": "e1", "word": "apple", "meaning": "蘋果",
+                        "part_of_speech": "N.", "example": "She ate an apple."}]
+    })
+    mocker.patch("handlers.vocab_review.prepare_questions", return_value=[{
+        "entry_id": "e1", "word": "apple", "meaning": "蘋果",
+        "part_of_speech": "N.", "example": "...", "blanked_example": "",
+    }])
+    mocker.patch("handlers.vocab_review.create_session", return_value="sess-123")
+    mocker.patch("handlers.vocab_review.clear_flow_state")
+
+    flow_state = {"type": "review", "step": "waiting_date", "mode": "cn_to_en"}
+    result = review_handle_date("user1", "5/10-5/14", flow_state)
+    assert result["type"] == "flex_button"
+    assert "sess-123" in result["url"]
+
+
+def test_review_handle_date_has_incomplete_session(mocker):
+    from datetime import date as d
+    mocker.patch("handlers.vocab_review.parse_date_input",
+                 return_value=(d(2026, 5, 10), d(2026, 5, 14)))
+    mocker.patch("handlers.vocab_review.get_incomplete_session", return_value={
+        "session_id": "old-sess", "mode": "cn_to_en",
+        "date_start": "2026-05-10", "date_end": "2026-05-14",
+        "current_index": 3, "questions": [{} for _ in range(10)],
+    })
+    mocker.patch("handlers.vocab_review.set_flow_state")
+
+    flow_state = {"type": "review", "step": "waiting_date", "mode": "cn_to_en"}
+    result = review_handle_date("user1", "5/10-5/14", flow_state)
+    assert result["type"] == "quick_reply"
+    assert any(qr["label"] == "繼續" for qr in result["quick_replies"])

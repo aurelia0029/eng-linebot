@@ -26,6 +26,7 @@ from firebase_client import db
 from google.cloud import firestore as fs
 from handlers import vocab_input as vocab_input_handler
 from handlers import vocab_query as vocab_query_handler
+from handlers import vocab_review as vocab_review_handler
 
 app = Flask(__name__)
 configuration = Configuration(access_token=os.getenv('LINE_CHANNEL_TOKEN'))
@@ -155,6 +156,18 @@ def handle_text_message(event):
             result = vocab_query_handler.handle_date_input(user_id, text)
             reply_messages.extend(build_line_messages(result))
             handled_by_flow = True
+        elif ftype == 'review':
+            if fstep == 'choosing_mode' and text in ['中翻英', '填空題']:
+                result = vocab_review_handler.handle_mode_selection(user_id, text)
+            elif fstep == 'waiting_date':
+                result = vocab_review_handler.handle_date_input(user_id, text, flow_state)
+            elif fstep == 'waiting_session_choice' and text in ['繼續', '重新開始']:
+                result = vocab_review_handler.handle_session_choice(user_id, text, flow_state)
+            else:
+                clear_flow_state(user_id)
+                result = get_help_text()
+            reply_messages.extend(build_line_messages(result))
+            handled_by_flow = True
         else:
             clear_flow_state(user_id)
 
@@ -166,6 +179,9 @@ def handle_text_message(event):
             reply_messages.extend(build_line_messages(result))
         elif text == '查詢單字庫':
             result = vocab_query_handler.start_query_flow(user_id)
+            reply_messages.extend(build_line_messages(result))
+        elif text == '複習單字':
+            result = vocab_review_handler.start_review_flow(user_id)
             reply_messages.extend(build_line_messages(result))
         elif not is_new_user:
             reply_messages.extend(build_line_messages(get_help_text()))
