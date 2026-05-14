@@ -1,0 +1,10 @@
+.env
+serviceAccountKey.json
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+dist/
+diet-linebot/
+.DS_Store
+.claude/

@@ -1,0 +1,123 @@
+import os
+import logging
+from dotenv import load_dotenv
+
+load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+)
+logger = logging.getLogger(__name__)
+
+from flask import Flask, request, abort, jsonify, render_template
+from linebot.v3 import WebhookHandler
+from linebot.v3.exceptions import InvalidSignatureError
+from linebot.v3.messaging import (
+    Configuration, ApiClient, MessagingApi,
+    ReplyMessageRequest, PushMessageRequest,
+    TextMessage, QuickReply, QuickReplyItem, MessageAction,
+    FlexMessage, FlexBubble, FlexBox, FlexButton, FlexText,
+    URIAction,
+)
+from linebot.v3.webhooks import MessageEvent, TextMessageContent
+from firebase_client import db
+from google.cloud import firestore as fs
+
+app = Flask(__name__)
+configuration = Configuration(access_token=os.getenv('LINE_CHANNEL_TOKEN'))
+handler = WebhookHandler(os.getenv('LINE_CHANNEL_SECRET'))
+BASE_URL = os.getenv('BASE_URL', '')
+
+
+def build_line_messages(result) -> list:
+    if isinstance(result, str):
+        return [TextMessage(text=result)]
+    t = result.get("type")
+    if t == "quick_reply":
+        items = [
+            QuickReplyItem(action=MessageAction(label=qr["label"], text=qr["text"]))
+            for qr in result["quick_replies"]
+        ]
+        return [TextMessage(text=result["text"], quick_reply=QuickReply(items=items))]
+    if t == "flex_button":
+        bubble = FlexBubble(
+            body=FlexBox(
+                layout="vertical",
+                contents=[FlexText(text=result["body_text"], wrap=True)],
+            ),
+            footer=FlexBox(
+                layout="vertical",
+                contents=[
+                    FlexButton(
+                        action=URIAction(label=result["button_label"], uri=result["url"]),
+                        style="primary",
+                    )
+                ],
+            ),
+        )
+        return [FlexMessage(alt_text=result["alt_text"], contents=bubble)]
+    if t == "multi":
+        msgs = []
+        for m in result["messages"]:
+            msgs.extend(build_line_messages(m))
+        return msgs
+    return [TextMessage(text=str(result))]
+
+
+def get_welcome_text() -> str:
+    return (
+        "👋 歡迎使用英文單字學習 Bot！\n\n"
+        "📝 新增單字\n• 輸入「新增單字」開頭，每行一個單字\n\n"
+        "📚 查詢單字庫\n• 輸入「查詢單字庫」，依日期查詢\n\n"
+        "🎯 複習單字\n• 輸入「複習單字」，開始測驗\n\n"
+        "📊 我的統計\n• 輸入「我的統計」，查看單字庫概況\n\n"
+        "⏰ 設定提醒\n• 輸入「設定提醒」，設定每週複習提醒"
+    )
+
+
+def get_help_text() -> str:
+    return (
+        "📖 功能說明\n\n"
+        "新增單字\napple\nephemeral\n\n"
+        "查詢單字庫　→ 依日期查詢\n"
+        "複習單字　　→ 開始測驗\n"
+        "我的統計　　→ 查看單字庫\n"
+        "設定提醒　　→ 設定每週提醒\n"
+        "關閉提醒　　→ 停止推播"
+    )
+
+
+def create_user(user_id: str) -> None:
+    db.collection('users').document(user_id).set(
+        {'created_at': fs.SERVER_TIMESTAMP, 'flow_state': None, 'reminder': None}
+    )
+
+
+def set_flow_state(user_id: str, state: dict) -> None:
+    db.collection('users').document(user_id).update({'flow_state': state})
+
+
+def clear_flow_state(user_id: str) -> None:
+    db.collection('users').document(user_id).update({'flow_state': None})
+
+
+@app.route('/eng-linebot/callback', methods=['POST'])
+def callback():
+    signature = request.headers['X-Line-Signature']
+    body = request.get_data(as_text=True)
+    try:
+        handler.handle(body, signature)
+    except InvalidSignatureError:
+        abort(400)
+    return 'OK'
+
+
+@app.route('/')
+def index():
+    return 'OK'
+
+
+if __name__ == '__main__':
+    port = int(os.getenv('PORT', 5001))
+    app.run(host='0.0.0.0', port=port, debug=True)
