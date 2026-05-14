@@ -42,6 +42,20 @@ def test_check_existing_empty(mocker):
     assert result == {}
 
 
+def test_check_existing_chunks_at_30_boundary(mocker):
+    mock_db = mocker.patch("services.vocab_service.db")
+    mock_where = (mock_db.collection.return_value
+                  .document.return_value
+                  .collection.return_value
+                  .where)
+    mock_where.return_value.get.return_value = []
+
+    words = [f"word{i}" for i in range(31)]
+    check_existing("user1", words)
+
+    assert mock_where.call_count == 2
+
+
 def test_generate_with_groq(mocker):
     mock_client = MagicMock()
     mock_client.chat.completions.create.return_value.choices[0].message.content = (

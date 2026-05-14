@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+import re
 from groq import Groq
 from firebase_client import db
 
@@ -60,11 +61,15 @@ def generate_with_groq(words: list[str]) -> list[dict]:
     )
     content = response.choices[0].message.content.strip()
 
-    # Strip markdown code fences if present
-    if content.startswith("```"):
-        content = content.split("```")[1]
-        if content.startswith("json"):
-            content = content[4:]
-    content = content.strip()
+    # Strip markdown code fences (handles leading prose + opening/closing fences)
+    fence_match = re.search(r"```(?:json)?\s*\n([\s\S]*?)```", content)
+    if fence_match:
+        content = fence_match.group(1).strip()
+    else:
+        content = content.strip()
 
-    return json.loads(content)
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError as e:
+        logger.error("Groq returned invalid JSON: %s\nRaw content: %r", e, content)
+        raise ValueError(f"Groq returned unparseable JSON: {e}") from e
