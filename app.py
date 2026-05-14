@@ -24,6 +24,7 @@ from linebot.v3.messaging import (
 from linebot.v3.webhooks import MessageEvent, TextMessageContent
 from firebase_client import db
 from google.cloud import firestore as fs
+from handlers import vocab_input as vocab_input_handler
 
 app = Flask(__name__)
 configuration = Configuration(access_token=os.getenv('LINE_CHANNEL_TOKEN'))
@@ -126,6 +127,39 @@ def callback():
 @app.route('/')
 def index():
     return 'OK'
+
+
+@handler.add(MessageEvent, message=TextMessageContent)
+def handle_text_message(event):
+    user_id = event.source.user_id
+    text = event.message.text.strip()
+
+    user_doc = db.collection('users').document(user_id).get()
+    is_new_user = not user_doc.exists
+    user_data = user_doc.to_dict() if user_doc.exists else {}
+    flow_state = user_data.get('flow_state')
+
+    reply_messages = []
+
+    if is_new_user:
+        create_user(user_id)
+        reply_messages.append(TextMessage(text=get_welcome_text()))
+
+    # Flow state routing (populated in later tasks)
+
+    # Command routing
+    if not reply_messages or is_new_user:
+        first_line = text.split('\n')[0].strip()
+        if first_line == '新增單字':
+            result = vocab_input_handler.handle_vocab_input(user_id, text)
+            reply_messages.extend(build_line_messages(result))
+        else:
+            reply_messages.extend(build_line_messages(get_help_text()))
+
+    with ApiClient(configuration) as api_client:
+        MessagingApi(api_client).reply_message_with_http_info(
+            ReplyMessageRequest(reply_token=event.reply_token, messages=reply_messages)
+        )
 
 
 if __name__ == '__main__':
