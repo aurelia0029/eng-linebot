@@ -1,4 +1,3 @@
-from unittest.mock import patch, MagicMock
 from handlers.vocab_input import handle_vocab_input
 
 
@@ -24,4 +23,4 @@ def test_handle_vocab_input_with_new_and_existing(mocker):
 
 def test_handle_vocab_input_no_words(mocker):
     result = handle_vocab_input("user1", "新增單字\n")
-    assert "單字" in result
+    assert "請輸入至少一個單字" in result

@@ -148,13 +148,12 @@ def handle_text_message(event):
     # Flow state routing (populated in later tasks)
 
     # Command routing
-    if not reply_messages or is_new_user:
-        first_line = text.split('\n')[0].strip()
-        if first_line == '新增單字':
-            result = vocab_input_handler.handle_vocab_input(user_id, text)
-            reply_messages.extend(build_line_messages(result))
-        else:
-            reply_messages.extend(build_line_messages(get_help_text()))
+    first_line = text.split('\n')[0].strip()
+    if first_line == '新增單字':
+        result = vocab_input_handler.handle_vocab_input(user_id, text)
+        reply_messages.extend(build_line_messages(result))
+    elif not is_new_user:
+        reply_messages.extend(build_line_messages(get_help_text()))
 
     with ApiClient(configuration) as api_client:
         MessagingApi(api_client).reply_message_with_http_info(

@@ -6,8 +6,8 @@ from services.vocab_service import (
 
 
 def handle_vocab_input(user_id: str, text: str) -> str:
-    lines = [l.strip() for l in text.strip().split('\n')]
-    words = [l.lower() for l in lines[1:] if l]  # skip "新增單字" header
+    lines = [line.strip() for line in text.strip().split('\n')]
+    words = [line.lower() for line in lines[1:] if line]  # skip "新增單字" header
 
     if not words:
         return "⚠️ 請輸入至少一個單字，每行一個，例如：\n新增單字\napple\nephemeral"
