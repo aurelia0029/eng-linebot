@@ -24,6 +24,12 @@ def get_db():
 class _DBProxy:
     """Proxy that defers Firebase initialization until first use."""
     def __getattr__(self, name):
+        # Dunder attributes not defined on this class don't exist on the proxy
+        # itself; raise AttributeError so callers (e.g. unittest.mock
+        # introspection) get the expected "not found" signal instead of
+        # accidentally triggering Firebase initialisation.
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
         return getattr(get_db(), name)
 
 
