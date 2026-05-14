@@ -1,5 +1,4 @@
 import re
-import uuid
 import logging
 from google.cloud import firestore as fs
 from firebase_client import db
@@ -119,10 +118,15 @@ def save_answer(session_id: str, entry_id: str, user_answer: str) -> dict:
     is_completed = new_index >= len(questions)
     new_status = "completed" if is_completed else "in_progress"
 
+    existing_answers = session.get("answers", [])
+    if any(a["entry_id"] == entry_id for a in existing_answers):
+        raise ValueError(f"entry_id {entry_id!r} has already been answered in this session")
+
     answer_record = {
         "entry_id": entry_id,
         "user_answer": user_answer,
         "is_correct": graded["is_correct"],
+        "correct_answer": graded["correct_answer"],
     }
 
     db.collection(_COLLECTION).document(session_id).update({

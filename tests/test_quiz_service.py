@@ -59,3 +59,93 @@ def test_create_and_get_session(mocker):
     )
     assert session_id == "sess-uuid"
     mock_ref.set.assert_called_once()
+
+
+def test_get_session_found(mocker):
+    mock_doc = MagicMock()
+    mock_doc.exists = True
+    mock_doc.id = "sess-1"
+    mock_doc.to_dict.return_value = {"user_id": "user1", "status": "in_progress"}
+    mock_db = mocker.patch("services.quiz_service.db")
+    mock_db.collection.return_value.document.return_value.get.return_value = mock_doc
+
+    result = get_session("sess-1")
+    assert result["session_id"] == "sess-1"
+    assert result["status"] == "in_progress"
+
+
+def test_get_session_not_found(mocker):
+    mock_doc = MagicMock()
+    mock_doc.exists = False
+    mock_db = mocker.patch("services.quiz_service.db")
+    mock_db.collection.return_value.document.return_value.get.return_value = mock_doc
+
+    assert get_session("missing") is None
+
+
+def test_get_incomplete_session_found(mocker):
+    mock_doc = MagicMock()
+    mock_doc.id = "sess-2"
+    mock_doc.to_dict.return_value = {"user_id": "user1", "status": "in_progress"}
+    mock_db = mocker.patch("services.quiz_service.db")
+    (mock_db.collection.return_value
+     .where.return_value.where.return_value
+     .order_by.return_value.limit.return_value
+     .get.return_value) = [mock_doc]
+
+    result = get_incomplete_session("user1")
+    assert result["session_id"] == "sess-2"
+
+
+def test_get_incomplete_session_none(mocker):
+    mock_db = mocker.patch("services.quiz_service.db")
+    (mock_db.collection.return_value
+     .where.return_value.where.return_value
+     .order_by.return_value.limit.return_value
+     .get.return_value) = []
+
+    assert get_incomplete_session("user1") is None
+
+
+def test_save_answer_correct(mocker):
+    session = {
+        "session_id": "s1",
+        "questions": [{"entry_id": "e1", "word": "apple", "example": "She ate an apple."}],
+        "answers": [],
+        "current_index": 0,
+    }
+    mocker.patch("services.quiz_service.get_session", return_value=session)
+    mock_db = mocker.patch("services.quiz_service.db")
+
+    result = save_answer("s1", "e1", "Apple")
+    assert result["is_correct"] is True
+    assert result["current_index"] == 1
+    assert result["completed"] is True  # 1 question total
+    mock_db.collection.return_value.document.return_value.update.assert_called_once()
+
+
+def test_save_answer_already_answered(mocker):
+    session = {
+        "session_id": "s1",
+        "questions": [{"entry_id": "e1", "word": "apple", "example": "..."}],
+        "answers": [{"entry_id": "e1", "user_answer": "apple", "is_correct": True}],
+        "current_index": 1,
+    }
+    mocker.patch("services.quiz_service.get_session", return_value=session)
+
+    with pytest.raises(ValueError, match="already been answered"):
+        save_answer("s1", "e1", "apple")
+
+
+def test_complete_session(mocker):
+    mock_db = mocker.patch("services.quiz_service.db")
+    complete_session("s1")
+    call_kwargs = mock_db.collection.return_value.document.return_value.update.call_args[0][0]
+    assert call_kwargs["status"] == "completed"
+
+
+def test_abandon_session(mocker):
+    mock_db = mocker.patch("services.quiz_service.db")
+    abandon_session("s1")
+    call_kwargs = mock_db.collection.return_value.document.return_value.update.call_args[0][0]
+    assert call_kwargs["status"] == "completed"
