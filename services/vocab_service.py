@@ -178,6 +178,6 @@ def get_vocab_stats(user_id: str, reference_date: date | None = None) -> dict:
     return {
         "total": total,
         "this_week": this_week,
-        "week_start": week_start.strftime("%-m/%-d"),
-        "week_end": week_end.strftime("%-m/%-d"),
+        "week_start": f"{week_start.month}/{week_start.day}",
+        "week_end": f"{week_end.month}/{week_end.day}",
     }
