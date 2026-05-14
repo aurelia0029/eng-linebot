@@ -25,6 +25,7 @@ from linebot.v3.webhooks import MessageEvent, TextMessageContent
 from firebase_client import db
 from google.cloud import firestore as fs
 from handlers import vocab_input as vocab_input_handler
+from handlers import vocab_query as vocab_query_handler
 
 app = Flask(__name__)
 configuration = Configuration(access_token=os.getenv('LINE_CHANNEL_TOKEN'))
@@ -145,15 +146,24 @@ def handle_text_message(event):
         create_user(user_id)
         reply_messages.append(TextMessage(text=get_welcome_text()))
 
-    # Flow state routing (populated in later tasks)
-
-    # Command routing
-    first_line = text.split('\n')[0].strip()
-    if first_line == '新增單字':
-        result = vocab_input_handler.handle_vocab_input(user_id, text)
-        reply_messages.extend(build_line_messages(result))
-    elif not is_new_user:
-        reply_messages.extend(build_line_messages(get_help_text()))
+    # Flow state routing
+    if flow_state and not is_new_user:
+        ftype = flow_state.get('type')
+        fstep = flow_state.get('step')
+        if ftype == 'query' and fstep == 'waiting_date':
+            result = vocab_query_handler.handle_date_input(user_id, text)
+            reply_messages.extend(build_line_messages(result))
+    else:
+        # Command routing
+        first_line = text.split('\n')[0].strip()
+        if first_line == '新增單字':
+            result = vocab_input_handler.handle_vocab_input(user_id, text)
+            reply_messages.extend(build_line_messages(result))
+        elif text == '查詢單字庫':
+            result = vocab_query_handler.start_query_flow(user_id)
+            reply_messages.extend(build_line_messages(result))
+        elif not is_new_user:
+            reply_messages.extend(build_line_messages(get_help_text()))
 
     with ApiClient(configuration) as api_client:
         MessagingApi(api_client).reply_message_with_http_info(

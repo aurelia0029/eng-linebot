@@ -1,4 +1,6 @@
 from handlers.vocab_input import handle_vocab_input
+from handlers.vocab_query import start_query_flow, handle_date_input, format_query_result
+from datetime import date
 
 
 def test_handle_vocab_input_with_new_and_existing(mocker):
@@ -24,3 +26,44 @@ def test_handle_vocab_input_with_new_and_existing(mocker):
 def test_handle_vocab_input_no_words(mocker):
     result = handle_vocab_input("user1", "新增單字\n")
     assert "請輸入至少一個單字" in result
+
+
+def test_start_query_flow(mocker):
+    mocker.patch("handlers.vocab_query.set_flow_state")
+    result = start_query_flow("user1")
+    assert isinstance(result, str)
+    assert "日期" in result
+
+
+def test_handle_date_input_valid(mocker):
+    mocker.patch("handlers.vocab_query.parse_date_input",
+                 return_value=(date(2026, 5, 10), date(2026, 5, 14)))
+    mocker.patch("handlers.vocab_query.get_vocab_by_date_range", return_value={
+        "2026-05-12": [{"word": "apple", "meaning": "蘋果", "part_of_speech": "N."}]
+    })
+    mocker.patch("handlers.vocab_query.clear_flow_state")
+
+    result = handle_date_input("user1", "5/10-5/14")
+    assert "apple" in result
+    assert "5/12" in result
+
+
+def test_handle_date_input_cross_year(mocker):
+    from services.date_parser import CrossYearError
+    mocker.patch("handlers.vocab_query.parse_date_input",
+                 side_effect=CrossYearError("偵測到跨年區段，請輸入完整年份，例如：2026/11/17-2027/1/5"))
+    result = handle_date_input("user1", "11/17-1/5")
+    assert "跨年" in result
+
+
+def test_format_query_result_groups_multi_meaning():
+    grouped = {
+        "2026-05-12": [
+            {"word": "run", "meaning": "跑步", "part_of_speech": "V."},
+            {"word": "run", "meaning": "經營", "part_of_speech": "V."},
+            {"word": "apple", "meaning": "蘋果", "part_of_speech": "N."},
+        ]
+    }
+    result = format_query_result(grouped, "2026-05-12", "2026-05-12")
+    assert "run｜跑步 / 經營" in result
+    assert "apple｜蘋果" in result
