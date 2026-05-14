@@ -56,6 +56,22 @@ def test_handle_date_input_cross_year(mocker):
     assert "跨年" in result
 
 
+def test_handle_date_input_invalid_date(mocker):
+    from services.date_parser import InvalidDateError
+    mocker.patch("handlers.vocab_query.parse_date_input",
+                 side_effect=InvalidDateError("無效日期：2/30"))
+    result = handle_date_input("user1", "2/30")
+    assert "日期不存在" in result
+
+
+def test_handle_date_input_format_error(mocker):
+    from services.date_parser import FormatError
+    mocker.patch("handlers.vocab_query.parse_date_input",
+                 side_effect=FormatError("格式不正確，請輸入例如：5/10-5/14 或 5/12"))
+    result = handle_date_input("user1", "abc")
+    assert "格式不正確" in result
+
+
 def test_format_query_result_groups_multi_meaning():
     grouped = {
         "2026-05-12": [

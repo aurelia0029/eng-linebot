@@ -30,7 +30,9 @@ def handle_date_input(user_id: str, text: str) -> str:
         start, end = parse_date_input(text, date.today())
     except CrossYearError as e:
         return f"⚠️ {e}"
-    except (InvalidDateError, FormatError) as e:
+    except InvalidDateError:
+        return "⚠️ 日期不存在，請重新輸入"
+    except FormatError as e:
         return f"⚠️ {e}"
 
     date_start = start.isoformat()
