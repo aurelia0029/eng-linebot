@@ -26,6 +26,7 @@ def test_check_existing_found(mocker):
     result = check_existing("user1", ["apple", "run"])
     assert "apple" in result
     assert result["apple"][0]["meaning"] == "蘋果"
+    assert result["apple"][0]["entry_id"] == "apple_1"
     assert "run" not in result
 
 
