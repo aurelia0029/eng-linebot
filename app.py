@@ -163,6 +163,10 @@ def handle_text_message(event):
                 result = vocab_review_handler.handle_date_input(user_id, text, flow_state)
             elif fstep == 'waiting_session_choice' and text in ['繼續', '重新開始']:
                 result = vocab_review_handler.handle_session_choice(user_id, text, flow_state)
+            elif fstep == 'choosing_mode':
+                result = vocab_review_handler.start_review_flow(user_id)
+            elif fstep == 'waiting_session_choice':
+                result = "請回覆「繼續」或「重新開始」"
             else:
                 clear_flow_state(user_id)
                 result = get_help_text()

@@ -96,6 +96,9 @@ def handle_session_choice(user_id: str, choice: str, flow_state: dict) -> dict |
         }
 
     # "重新開始"
+    if not date_start or not date_end:
+        clear_flow_state(user_id)
+        return "⚠️ 無法取得日期資料，請重新輸入「複習單字」開始"
     if old_session_id:
         abandon_session(old_session_id)
     return _build_session_and_reply(user_id, mode, date_start, date_end)
@@ -124,6 +127,6 @@ def _build_session_and_reply(user_id: str, mode: str, date_start: str, date_end:
     }
 
 
-def _fmt_date(iso: str) -> str:
-    dt = date.fromisoformat(iso)
+def _fmt_date(iso) -> str:
+    dt = date.fromisoformat(str(iso))
     return f"{dt.month}/{dt.day}"  # portable, no zero-padding

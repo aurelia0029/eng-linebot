@@ -148,5 +148,8 @@ def complete_session(session_id: str) -> None:
 
 
 def abandon_session(session_id: str) -> None:
-    """Abandon a session by marking it completed."""
-    complete_session(session_id)
+    """Mark a session as abandoned (distinct from legitimately completed)."""
+    db.collection(_COLLECTION).document(session_id).update({
+        "status": "abandoned",
+        "updated_at": fs.SERVER_TIMESTAMP,
+    })

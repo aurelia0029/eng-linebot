@@ -151,6 +151,51 @@ def test_review_handle_date_no_incomplete_session(mocker):
     assert "sess-123" in result["url"]
 
 
+def test_handle_session_choice_continue(mocker):
+    mocker.patch("handlers.vocab_review.clear_flow_state")
+    flow_state = {
+        'mode': 'cn_to_en',
+        'pending_date_start': '2026-05-10',
+        'pending_date_end': '2026-05-14',
+        'incomplete_session_id': 'old-sess',
+    }
+    result = handle_session_choice("user1", "繼續", flow_state)
+    assert result["type"] == "flex_button"
+    assert "old-sess" in result["url"]
+
+
+def test_handle_session_choice_restart(mocker):
+    mocker.patch("handlers.vocab_review.abandon_session")
+    mocker.patch("handlers.vocab_review.get_vocab_by_date_range", return_value={
+        "2026-05-10": [{"entry_id": "e1", "word": "apple", "meaning": "蘋果",
+                        "part_of_speech": "N.", "example": "..."}]
+    })
+    mocker.patch("handlers.vocab_review.prepare_questions", return_value=[{
+        "entry_id": "e1", "word": "apple", "meaning": "蘋果",
+        "part_of_speech": "N.", "example": "...", "blanked_example": "",
+    }])
+    mocker.patch("handlers.vocab_review.create_session", return_value="new-sess")
+    mocker.patch("handlers.vocab_review.clear_flow_state")
+
+    flow_state = {
+        'mode': 'cn_to_en',
+        'pending_date_start': '2026-05-10',
+        'pending_date_end': '2026-05-14',
+        'incomplete_session_id': 'old-sess',
+    }
+    result = handle_session_choice("user1", "重新開始", flow_state)
+    assert result["type"] == "flex_button"
+    assert "new-sess" in result["url"]
+
+
+def test_handle_session_choice_missing_dates(mocker):
+    mocker.patch("handlers.vocab_review.clear_flow_state")
+    flow_state = {'mode': 'cn_to_en'}  # missing pending_date_start/end
+    result = handle_session_choice("user1", "重新開始", flow_state)
+    assert isinstance(result, str)
+    assert "重新" in result
+
+
 def test_review_handle_date_has_incomplete_session(mocker):
     from datetime import date as d
     mocker.patch("handlers.vocab_review.parse_date_input",

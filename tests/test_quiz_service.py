@@ -148,4 +148,4 @@ def test_abandon_session(mocker):
     mock_db = mocker.patch("services.quiz_service.db")
     abandon_session("s1")
     call_kwargs = mock_db.collection.return_value.document.return_value.update.call_args[0][0]
-    assert call_kwargs["status"] == "completed"
+    assert call_kwargs["status"] == "abandoned"
