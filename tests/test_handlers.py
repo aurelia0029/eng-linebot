@@ -108,6 +108,20 @@ def test_format_query_result_groups_multi_meaning():
     assert "apple｜蘋果" in result
 
 
+from handlers.user_stats import get_stats_message
+
+
+def test_get_stats_message(mocker):
+    mocker.patch("handlers.user_stats.get_vocab_stats", return_value={
+        "total": 142, "this_week": 8,
+        "week_start": "5/11", "week_end": "5/17",
+    })
+    result = get_stats_message("user1")
+    assert "142" in result
+    assert "8" in result
+    assert "5/11" in result
+
+
 from handlers.vocab_review import (
     start_review_flow, handle_mode_selection,
     handle_date_input as review_handle_date,

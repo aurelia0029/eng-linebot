@@ -27,6 +27,7 @@ from google.cloud import firestore as fs
 from handlers import vocab_input as vocab_input_handler
 from handlers import vocab_query as vocab_query_handler
 from handlers import vocab_review as vocab_review_handler
+from handlers import user_stats as user_stats_handler
 
 app = Flask(__name__)
 configuration = Configuration(access_token=os.getenv('LINE_CHANNEL_TOKEN'))
@@ -230,6 +231,9 @@ def handle_text_message(event):
             reply_messages.extend(build_line_messages(result))
         elif text == '複習單字':
             result = vocab_review_handler.start_review_flow(user_id)
+            reply_messages.extend(build_line_messages(result))
+        elif text == '我的統計':
+            result = user_stats_handler.get_stats_message(user_id)
             reply_messages.extend(build_line_messages(result))
         elif not is_new_user:
             reply_messages.extend(build_line_messages(get_help_text()))
