@@ -6,7 +6,6 @@ from firebase_client import db
 
 logger = logging.getLogger(__name__)
 
-VALID_DAYS = {"週一", "週二", "週三", "週四", "週五", "週六", "週日"}
 _REMINDER_RE = re.compile(r'^(週[一二三四五六日])\s+(\d{1,2}):(\d{2})$')
 
 
@@ -38,7 +37,9 @@ def parse_reminder_input(text: str) -> tuple[str, str]:
 
 def save_reminder(user_id: str, day_of_week: str, time: str) -> None:
     db.collection('users').document(user_id).update({
-        'reminder': {'day_of_week': day_of_week, 'time': time, 'enabled': True}
+        'reminder.day_of_week': day_of_week,
+        'reminder.time': time,
+        'reminder.enabled': True,
     })
 
 

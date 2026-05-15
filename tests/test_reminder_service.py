@@ -14,7 +14,7 @@ def test_parse_all_days():
         assert d == day
 
 
-def test_parse_non_integer_hour():
+def test_parse_hour_exceeds_23():
     with pytest.raises(ReminderFormatError):
         parse_reminder_input("週五 25:00")
 
