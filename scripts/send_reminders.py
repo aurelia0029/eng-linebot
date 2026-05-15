@@ -16,6 +16,7 @@ load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env'))
 
 import logging
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ REMINDER_TEXT = (
 
 
 def main():
-    now = datetime.now()
+    now = datetime.now(ZoneInfo("Asia/Taipei"))
     day_of_week = WEEKDAY_MAP[now.weekday()]
     current_time = now.strftime("%H:00")
 

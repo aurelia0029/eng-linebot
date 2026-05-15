@@ -120,12 +120,18 @@ async function submitAnswer() {
 
   const fb = document.getElementById('feedback');
   fb.style.display = 'block';
+  fb.textContent = '';
   if (result.is_correct) {
     fb.className = 'feedback correct';
-    fb.innerHTML = `✅ 正確！`;
+    fb.textContent = '✅ 正確！';
   } else {
     fb.className = 'feedback wrong';
-    fb.innerHTML = `❌ 你的答案：<strong>${userAnswer}</strong><br>正確答案：<strong>${result.correct_answer}</strong>`;
+    const line1 = document.createElement('div');
+    line1.textContent = `❌ 你的答案：${userAnswer}`;
+    const line2 = document.createElement('div');
+    line2.textContent = `正確答案：${result.correct_answer}`;
+    fb.appendChild(line1);
+    fb.appendChild(line2);
   }
 
   sessionData.answers.push({
