@@ -64,6 +64,10 @@ let currentIndex = 0;
 
 async function loadSession() {
   const res = await fetch(`/eng-linebot/quiz/${SESSION_ID}/data`);
+  if (!res.ok) {
+    document.getElementById('quiz-section').innerHTML = '<p style="color:#e53935">找不到測驗，請重新開始。</p>';
+    return;
+  }
   sessionData = await res.json();
   if (sessionData.status === 'completed') {
     showResults(sessionData);
@@ -153,10 +157,14 @@ function showResults(data) {
   data.answers.forEach((a, i) => {
     const div = document.createElement('div');
     div.className = 'result-item';
-    if (a.is_correct) {
-      div.innerHTML = `${i+1}. ${a.correct_answer} → ${a.user_answer} <span class="correct-mark">○</span>`;
-    } else {
-      div.innerHTML = `${i+1}. ${a.correct_answer} → ${a.user_answer} <span class="wrong-mark">✗</span>（正確：${a.correct_answer}）`;
+    const mark = document.createElement('span');
+    mark.className = a.is_correct ? 'correct-mark' : 'wrong-mark';
+    mark.textContent = a.is_correct ? '○' : '✗';
+    const suffix = a.is_correct ? '' : `（正確：${a.correct_answer}）`;
+    div.textContent = `${i+1}. ${a.correct_answer} → ${a.user_answer} `;
+    div.appendChild(mark);
+    if (suffix) {
+      div.appendChild(document.createTextNode(suffix));
     }
     list.appendChild(div);
   });

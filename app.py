@@ -156,7 +156,9 @@ def quiz_data(session_id):
 @app.route('/eng-linebot/quiz/<session_id>/answer', methods=['POST'])
 def quiz_answer(session_id):
     from services.quiz_service import save_answer, get_session
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "Invalid JSON body"}), 400
     entry_id = data.get("entry_id")
     user_answer = data.get("user_answer", "").strip()
 
@@ -166,7 +168,10 @@ def quiz_answer(session_id):
     if session["status"] == "completed":
         return jsonify({"error": "Session already completed"}), 400
 
-    result = save_answer(session_id, entry_id, user_answer)
+    try:
+        result = save_answer(session_id, entry_id, user_answer)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     return jsonify(result)
 
 
