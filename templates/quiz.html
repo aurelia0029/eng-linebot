@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英文單字複習</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, sans-serif; background: #f5f5f5;
+         display: flex; justify-content: center; padding: 20px; }
+  .card { background: #fff; border-radius: 16px; padding: 28px;
+          max-width: 480px; width: 100%; box-shadow: 0 2px 12px rgba(0,0,0,.1); }
+  h1 { font-size: 1.1rem; color: #555; margin-bottom: 4px; }
+  .progress { font-size: .85rem; color: #999; margin-bottom: 20px; }
+  .progress-bar { height: 6px; background: #eee; border-radius: 3px; margin-bottom: 20px; }
+  .progress-bar-fill { height: 100%; background: #4CAF50; border-radius: 3px;
+                       transition: width .3s; }
+  .question-label { font-size: .85rem; color: #888; margin-bottom: 8px; }
+  .question-text { font-size: 1.4rem; font-weight: 600; color: #222;
+                   margin-bottom: 24px; line-height: 1.5; }
+  input[type=text] { width: 100%; padding: 12px 16px; font-size: 1.1rem;
+                     border: 2px solid #ddd; border-radius: 10px; outline: none;
+                     transition: border-color .2s; }
+  input[type=text]:focus { border-color: #4CAF50; }
+  button { width: 100%; padding: 14px; margin-top: 12px; background: #4CAF50;
+           color: #fff; border: none; border-radius: 10px; font-size: 1.05rem;
+           cursor: pointer; transition: background .2s; }
+  button:hover { background: #43a047; }
+  button:disabled { background: #aaa; cursor: default; }
+  .feedback { margin-top: 20px; padding: 16px; border-radius: 10px;
+              font-size: 1rem; line-height: 1.6; display: none; }
+  .feedback.correct { background: #e8f5e9; border-left: 4px solid #4CAF50; }
+  .feedback.wrong { background: #fdecea; border-left: 4px solid #e53935; }
+  .result-section { display: none; }
+  .result-section h2 { font-size: 1.5rem; margin-bottom: 16px; }
+  .result-item { padding: 10px 0; border-bottom: 1px solid #eee; font-size: .95rem; }
+  .result-item .correct-mark { color: #4CAF50; font-weight: bold; }
+  .result-item .wrong-mark { color: #e53935; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="quiz-section">
+    <h1 id="mode-label"></h1>
+    <div class="progress" id="progress-text"></div>
+    <div class="progress-bar"><div class="progress-bar-fill" id="progress-fill"></div></div>
+    <div class="question-label" id="question-label"></div>
+    <div class="question-text" id="question-text"></div>
+    <input type="text" id="answer-input" placeholder="輸入英文單字..." autocomplete="off"
+           autocorrect="off" autocapitalize="off" spellcheck="false">
+    <button id="submit-btn" onclick="submitAnswer()">送出</button>
+    <div class="feedback" id="feedback"></div>
+  </div>
+  <div class="result-section" id="result-section">
+    <h2 id="result-title"></h2>
+    <div id="result-list"></div>
+  </div>
+</div>
+
+<script>
+const SESSION_ID = "{{ session_id }}";
+let sessionData = null;
+let currentIndex = 0;
+
+async function loadSession() {
+  const res = await fetch(`/eng-linebot/quiz/${SESSION_ID}/data`);
+  sessionData = await res.json();
+  if (sessionData.status === 'completed') {
+    showResults(sessionData);
+    return;
+  }
+  currentIndex = sessionData.current_index;
+  document.getElementById('mode-label').textContent =
+    sessionData.mode === 'cn_to_en' ? '中翻英模式' : '填空模式';
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = sessionData.questions[currentIndex];
+  const total = sessionData.total;
+  document.getElementById('progress-text').textContent =
+    `第 ${currentIndex + 1} / ${total} 題`;
+  document.getElementById('progress-fill').style.width =
+    `${(currentIndex / total) * 100}%`;
+
+  if (sessionData.mode === 'cn_to_en') {
+    document.getElementById('question-label').textContent = '請翻譯成英文';
+    document.getElementById('question-text').textContent =
+      `${q.meaning} (${q.part_of_speech})`;
+  } else {
+    document.getElementById('question-label').textContent = '請填入空格';
+    document.getElementById('question-text').textContent = q.blanked_example || q.example;
+  }
+
+  const input = document.getElementById('answer-input');
+  input.value = '';
+  input.focus();
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('submit-btn').disabled = false;
+}
+
+async function submitAnswer() {
+  const input = document.getElementById('answer-input');
+  const userAnswer = input.value.trim();
+  if (!userAnswer) return;
+
+  const q = sessionData.questions[currentIndex];
+  document.getElementById('submit-btn').disabled = true;
+
+  const res = await fetch(`/eng-linebot/quiz/${SESSION_ID}/answer`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({entry_id: q.entry_id, user_answer: userAnswer}),
+  });
+  const result = await res.json();
+
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'block';
+  if (result.is_correct) {
+    fb.className = 'feedback correct';
+    fb.innerHTML = `✅ 正確！`;
+  } else {
+    fb.className = 'feedback wrong';
+    fb.innerHTML = `❌ 你的答案：<strong>${userAnswer}</strong><br>正確答案：<strong>${result.correct_answer}</strong>`;
+  }
+
+  sessionData.answers.push({
+    entry_id: q.entry_id,
+    user_answer: userAnswer,
+    is_correct: result.is_correct,
+    correct_answer: result.correct_answer,
+  });
+  currentIndex = result.current_index;
+
+  if (result.completed) {
+    setTimeout(() => showResults(sessionData), 1500);
+  } else {
+    setTimeout(() => { renderQuestion(); }, 1500);
+  }
+}
+
+function showResults(data) {
+  document.getElementById('quiz-section').style.display = 'none';
+  const rs = document.getElementById('result-section');
+  rs.style.display = 'block';
+
+  const correct = data.answers.filter(a => a.is_correct).length;
+  const total = data.answers.length;
+  document.getElementById('result-title').textContent =
+    `🎉 複習完成！得分：${correct} / ${total}`;
+
+  const list = document.getElementById('result-list');
+  data.answers.forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'result-item';
+    if (a.is_correct) {
+      div.innerHTML = `${i+1}. ${a.correct_answer} → ${a.user_answer} <span class="correct-mark">○</span>`;
+    } else {
+      div.innerHTML = `${i+1}. ${a.correct_answer} → ${a.user_answer} <span class="wrong-mark">✗</span>（正確：${a.correct_answer}）`;
+    }
+    list.appendChild(div);
+  });
+}
+
+document.getElementById('answer-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') submitAnswer();
+});
+
+loadSession();
+</script>
+</body>
+</html>

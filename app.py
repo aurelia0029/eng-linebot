@@ -131,6 +131,45 @@ def index():
     return 'OK'
 
 
+@app.route('/eng-linebot/quiz/<session_id>')
+def quiz_page(session_id):
+    return render_template('quiz.html', session_id=session_id)
+
+
+@app.route('/eng-linebot/quiz/<session_id>/data')
+def quiz_data(session_id):
+    from services.quiz_service import get_session
+    session = get_session(session_id)
+    if session is None:
+        return jsonify({"error": "Session not found"}), 404
+    return jsonify({
+        "session_id": session_id,
+        "mode": session["mode"],
+        "status": session["status"],
+        "current_index": session["current_index"],
+        "total": len(session["questions"]),
+        "questions": session["questions"],
+        "answers": session["answers"],
+    })
+
+
+@app.route('/eng-linebot/quiz/<session_id>/answer', methods=['POST'])
+def quiz_answer(session_id):
+    from services.quiz_service import save_answer, get_session
+    data = request.get_json()
+    entry_id = data.get("entry_id")
+    user_answer = data.get("user_answer", "").strip()
+
+    session = get_session(session_id)
+    if session is None:
+        return jsonify({"error": "Session not found"}), 404
+    if session["status"] == "completed":
+        return jsonify({"error": "Session already completed"}), 400
+
+    result = save_answer(session_id, entry_id, user_answer)
+    return jsonify(result)
+
+
 @handler.add(MessageEvent, message=TextMessageContent)
 def handle_text_message(event):
     user_id = event.source.user_id
