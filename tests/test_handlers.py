@@ -225,3 +225,38 @@ def test_review_handle_date_has_incomplete_session(mocker):
     result = review_handle_date("user1", "5/10-5/14", flow_state)
     assert result["type"] == "quick_reply"
     assert any(qr["label"] == "繼續" for qr in result["quick_replies"])
+
+
+from handlers.reminder import (
+    start_reminder_flow, handle_time_input, handle_disable_reminder
+)
+
+
+def test_start_reminder_flow(mocker):
+    mocker.patch("handlers.reminder.set_flow_state")
+    result = start_reminder_flow("user1")
+    assert result["type"] == "quick_reply"
+    assert any(qr["label"] == "取消設定" for qr in result["quick_replies"])
+
+
+def test_handle_time_input_valid(mocker):
+    mocker.patch("handlers.reminder.parse_reminder_input", return_value=("週五", "21:00"))
+    mocker.patch("handlers.reminder.save_reminder")
+    mocker.patch("handlers.reminder.clear_flow_state")
+    result = handle_time_input("user1", "週五 21:00")
+    assert "週五" in result
+    assert "21:00" in result
+
+
+def test_handle_time_input_non_integer_minutes(mocker):
+    from services.reminder_service import ReminderFormatError
+    mocker.patch("handlers.reminder.parse_reminder_input",
+                 side_effect=ReminderFormatError("目前僅支援整點提醒，例如：週五 21:00"))
+    result = handle_time_input("user1", "週五 21:30")
+    assert "整點" in result
+
+
+def test_handle_disable_reminder(mocker):
+    mocker.patch("handlers.reminder.disable_reminder_svc")
+    result = handle_disable_reminder("user1")
+    assert "關閉" in result

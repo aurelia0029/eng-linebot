@@ -28,6 +28,7 @@ from handlers import vocab_input as vocab_input_handler
 from handlers import vocab_query as vocab_query_handler
 from handlers import vocab_review as vocab_review_handler
 from handlers import user_stats as user_stats_handler
+from handlers import reminder as reminder_handler
 
 app = Flask(__name__)
 configuration = Configuration(access_token=os.getenv('LINE_CHANNEL_TOKEN'))
@@ -217,6 +218,13 @@ def handle_text_message(event):
                 result = get_help_text()
             reply_messages.extend(build_line_messages(result))
             handled_by_flow = True
+        elif ftype == 'reminder' and fstep == 'waiting_reminder_time':
+            if text == '取消設定':
+                result = reminder_handler.handle_cancel_setup(user_id)
+            else:
+                result = reminder_handler.handle_time_input(user_id, text)
+            reply_messages.extend(build_line_messages(result))
+            handled_by_flow = True
         else:
             clear_flow_state(user_id)
 
@@ -234,6 +242,12 @@ def handle_text_message(event):
             reply_messages.extend(build_line_messages(result))
         elif text == '我的統計':
             result = user_stats_handler.get_stats_message(user_id)
+            reply_messages.extend(build_line_messages(result))
+        elif text == '設定提醒':
+            result = reminder_handler.start_reminder_flow(user_id)
+            reply_messages.extend(build_line_messages(result))
+        elif text == '關閉提醒':
+            result = reminder_handler.handle_disable_reminder(user_id)
             reply_messages.extend(build_line_messages(result))
         elif not is_new_user:
             reply_messages.extend(build_line_messages(get_help_text()))
